@@ -1,6 +1,64 @@
 // Modul: Gemini-Analyse
 // GEMINI API ANALYSE
 // ==========================================
+const GEMINI_PROMPT = 'Lies aus diesem Etikett NUR den Wert rechts neben "Style.:" (inklusive eventueller Leerzeichen) und den Wert rechts neben "Color:". Ignoriere alle anderen Felder. Antworte ausschließlich mit einem JSON-Objekt der Form {"style":"...","color":"..."}.';
+
+// Stufen für die Anfrage-Konfiguration. Bei HTTP 400 wird automatisch die nächste,
+// einfachere Stufe versucht. Die zuletzt funktionierende Stufe wird für die Sitzung gemerkt.
+let geminiConfigLevel = 0;
+
+function buildGenerationConfig(level) {
+    if (level === 0) {
+        // Strukturierte Ausgabe mit Schema (kein thinkingConfig – Gemini 3.x lehnt thinkingBudget ab)
+        return {
+            responseMimeType: 'application/json',
+            responseSchema: {
+                type: 'object',
+                properties: {
+                    style: { type: 'string' },
+                    color: { type: 'string' }
+                },
+                required: ['style', 'color']
+            }
+        };
+    }
+    if (level === 1) {
+        // Nur JSON-Modus, ohne Schema
+        return { responseMimeType: 'application/json' };
+    }
+    // Stufe 2: gar keine generationConfig, JSON wird aus dem Text herausgelesen
+    return null;
+}
+
+function buildPayload(base64Data, level) {
+    const payload = {
+        contents: [
+            {
+                role: 'user',
+                parts: [
+                    { inlineData: { mimeType: 'image/jpeg', data: base64Data } },
+                    { text: GEMINI_PROMPT }
+                ]
+            }
+        ]
+    };
+    const cfg = buildGenerationConfig(level);
+    if (cfg) payload.generationConfig = cfg;
+    return payload;
+}
+
+function parseGeminiJson(rawText) {
+    try {
+        return JSON.parse(rawText);
+    } catch (_) {
+        const match = String(rawText).match(/\{[\s\S]*\}/);
+        if (match) {
+            return JSON.parse(match[0]);
+        }
+        throw new Error('Antwortformat konnte nicht gelesen werden.');
+    }
+}
+
 async function analyzeLabelImage(base64Data) {
     const apiKey = getApiKey();
     if (!apiKey) {
@@ -17,54 +75,38 @@ async function analyzeLabelImage(base64Data) {
 
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const payload = {
-        contents: [
-            {
-                role: 'user',
-                parts: [
-                    {
-                        text: 'Lies aus diesem Etikett NUR den Wert rechts neben "Style.:" (inklusive eventueller Leerzeichen) und den Wert rechts neben "Color:". Ignoriere alle anderen Felder.'
-                    },
-                    {
-                        inlineData: {
-                            mimeType: 'image/jpeg',
-                            data: base64Data
-                        }
-                    }
-                ]
-            }
-        ],
-        generationConfig: {
-            responseMimeType: 'application/json',
-            responseSchema: {
-                type: 'OBJECT',
-                properties: {
-                    style: { type: 'STRING' },
-                    color: { type: 'STRING' }
-                },
-                required: ['style', 'color']
-            }
-            // Hinweis: Kein thinkingConfig/thinkingBudget senden. Gemini 3.x (u.a. 3.5 Flash-Lite)
-            // lehnt das alte thinkingBudget mit HTTP 400 ab. Flash-Lite nutzt standardmäßig
-            // minimales Thinking – genau das, was für das Etiketten-Auslesen gewünscht ist.
-        }
-    };
-
     try {
-        const result = await fetchWithRetry(url, payload, 2);
+        let result = null;
+        let lastErr = null;
+
+        for (let level = geminiConfigLevel; level <= 2; level++) {
+            try {
+                result = await fetchWithRetry(url, buildPayload(base64Data, level), 2);
+                geminiConfigLevel = level; // funktionierende Stufe merken
+                lastErr = null;
+                break;
+            } catch (err) {
+                lastErr = err;
+                if (err && err.status === 400 && level < 2) {
+                    substatus.textContent = 'Anfrage abgelehnt (400) – versuche einfachere Variante…';
+                    continue;
+                }
+                throw err;
+            }
+        }
+        if (!result && lastErr) throw lastErr;
+
         const candidate = result && result.candidates && result.candidates[0];
-        const rawText = candidate && candidate.content && candidate.content.parts && candidate.content.parts[0] && candidate.content.parts[0].text;
+        const parts = candidate && candidate.content && candidate.content.parts;
+        // Gedankenteile (thought: true) überspringen, nur echten Text nehmen
+        const textPart = parts && parts.find(p => p && typeof p.text === 'string' && !p.thought);
+        const rawText = textPart && textPart.text;
 
         if (!rawText) {
             throw new Error('Leere Antwort von der KI erhalten.');
         }
 
-        let parsed = null;
-        try {
-            parsed = JSON.parse(rawText);
-        } catch (jsonErr) {
-            throw new Error('Antwortformat konnte nicht gelesen werden.');
-        }
+        const parsed = parseGeminiJson(rawText);
 
         const extractedStyle = formatStyle(parsed.style || '');
         const extractedColor = (parsed.color || '').trim();
@@ -105,7 +147,9 @@ async function fetchWithRetry(url, payload, maxRetries = 2) {
                     await new Promise(r => setTimeout(r, waitMs));
                     continue;
                 }
-                throw new Error('Serverfehler 429: Too many requests (Limit erreicht).');
+                const e429 = new Error('Serverfehler 429: Too many requests (Limit erreicht).');
+                e429.status = 429;
+                throw e429;
             }
 
             if (!response.ok) {
@@ -114,12 +158,15 @@ async function fetchWithRetry(url, payload, maxRetries = 2) {
                     const errJson = await response.json();
                     errDetail = (errJson && errJson.error && errJson.error.message) ? ` – ${errJson.error.message}` : '';
                 } catch (_) {}
-                throw new Error(`API-Fehler (${response.status})${errDetail}`);
+                const e = new Error(`API-Fehler (${response.status})${errDetail}`);
+                e.status = response.status;
+                throw e;
             }
 
             return await response.json();
         } catch (err) {
-            if (attempt < maxRetries && /429|network|fetch/i.test(err.message || '')) {
+            // Nur echte Netzwerkfehler wiederholen (HTTP-Fehler tragen einen status)
+            if (!err.status && attempt < maxRetries && /network|fetch/i.test(err.message || '')) {
                 attempt++;
                 const waitMs = 1500 * Math.pow(2, attempt - 1);
                 await new Promise(r => setTimeout(r, waitMs));
