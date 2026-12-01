@@ -154,9 +154,10 @@
                 <span>Erstes Etikett auf dem Bogen</span>
                 <span id="start-pos-label" class="font-mono text-blue-300">Nr. 1 · Reihe 1, Spalte 1</span>
             </button>
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-3 gap-2">
                 <button onclick="shareODT()" id="share-btn" disabled class="bg-blue-600 hover:bg-blue-500 disabled:bg-slate-800 disabled:text-slate-500 active:scale-95 transition text-white font-bold py-3.5 px-2 rounded-2xl shadow-lg shadow-blue-600/25 disabled:shadow-none text-sm">Teilen</button>
                 <button onclick="exportODT()" id="export-btn" disabled class="bg-slate-700 hover:bg-slate-600 disabled:bg-slate-800 disabled:text-slate-500 active:scale-95 transition text-white font-bold py-3.5 px-2 rounded-2xl text-sm">ODT laden</button>
+                <button onclick="printLabels()" id="print-btn" disabled class="bg-slate-700 hover:bg-slate-600 disabled:bg-slate-800 disabled:text-slate-500 active:scale-95 transition text-white font-bold py-3.5 px-2 rounded-2xl text-sm">Drucken</button>
             </div>
             <p class="text-[11px] text-center text-slate-500">
                 Format: <span class="font-mono text-slate-400">ODT-Etikettenbogen</span> • A4, 4 × 10 • INGO KLÜPPELBERG + Style &amp; Color
@@ -268,7 +269,7 @@
     <script src="js/items.js?v=2"></script>
     <script src="js/startpos.js?v=2"></script>
     <script src="js/odt.js?v=2"></script>
-    <script src="js/export.js?v=2"></script>
+    <script src="js/export.js?v=3"></script>
     <script src="js/main.js?v=2"></script>
 </body>
 </html>
