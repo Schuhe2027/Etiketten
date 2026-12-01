@@ -142,6 +142,7 @@ function renderItemsList() {
     badgeEl.textContent = `${count} ${count === 1 ? 'Scan' : 'Scans'}`;
     exportBtn.disabled = count === 0;
     document.getElementById('share-btn').disabled = count === 0;
+    document.getElementById('print-btn').disabled = count === 0;
     clearBtn.disabled = count === 0;
 
     if (count === 0) {
