@@ -9,8 +9,11 @@ let geminiConfigLevel = 0;
 
 function buildGenerationConfig(level) {
     if (level === 0) {
-        // Strukturierte Ausgabe mit Schema (kein thinkingConfig – Gemini 3.x lehnt thinkingBudget ab)
+        // Minimale Denktiefe für schnelle Etiketten-Extraktion bei Gemini 3.x
         return {
+            thinkingConfig: {
+                thinkingLevel: 'minimal'
+            },
             responseMimeType: 'application/json',
             responseSchema: {
                 type: 'object',
@@ -176,3 +179,4 @@ async function fetchWithRetry(url, payload, maxRetries = 2) {
         }
     }
 }
+```[cite: 2]
