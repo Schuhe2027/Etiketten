@@ -43,10 +43,10 @@ async function analyzeLabelImage(base64Data) {
                     color: { type: 'STRING' }
                 },
                 required: ['style', 'color']
-            },
-            thinkingConfig: {
-                thinkingBudget: 0
             }
+            // Hinweis: Kein thinkingConfig/thinkingBudget senden. Gemini 3.x (u.a. 3.5 Flash-Lite)
+            // lehnt das alte thinkingBudget mit HTTP 400 ab. Flash-Lite nutzt standardmäßig
+            // minimales Thinking – genau das, was für das Etiketten-Auslesen gewünscht ist.
         }
     };
 
