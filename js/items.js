@@ -55,27 +55,40 @@ function onStyleInput() {
     checkDuplicateLive();
 }
 
-// Style-Format (nur Scan):
-//  - beginnt mit 0 (11 Ziffern): 0 entfällt -> "xx xxxx  xxxx"
-//  - sonst (10 Ziffern):                      -> "xxx xxx  xxxx"
-// Passt die Ziffernanzahl nicht, bleibt die Nummer unverändert (nur Nicht-Ziffern -> Leerzeichen).
-function formatStyle(raw) {
-    const cleaned = String(raw || '').replace(/[^0-9]+/g, ' ').trim();
-    const digits = cleaned.replace(/\s+/g, '');
+// Style-Format (nur Scan), Gruppen füllen sich der Reihe nach (auch bei kürzeren Nummern):
+//  - beginnt mit 0: 0 entfällt -> "xx xxxx  xxxx"  (z. B. 027 1001 -> 27 1001)
+//  - sonst:                       "xxx xxx  xxxx"  (z. B. 271098  -> 271 098)
+// Vor der letzten Gruppe stehen 2 Leerzeichen. Hat die Nummer mehr Ziffern als das Format
+// hergibt, bleibt sie unverändert (nur Nicht-Ziffern -> Leerzeichen).
+function styleGroups(raw) {
+    let digits = String(raw || '').replace(/[^0-9]/g, '');
+    let sizes = [3, 3, 4];
     if (digits.startsWith('0')) {
-        const d = digits.slice(1);
-        if (d.length === 10) return d.slice(0, 2) + ' ' + d.slice(2, 6) + '  ' + d.slice(6);
-    } else if (digits.length === 10) {
-        return digits.slice(0, 3) + ' ' + digits.slice(3, 6) + '  ' + digits.slice(6);
+        digits = digits.slice(1);
+        sizes = [2, 4, 4];
     }
-    return cleaned;
+    return { digits, sizes };
 }
 
-// true, wenn die Ziffernanzahl zum Format passt (leer gilt als ok)
+function formatStyle(raw) {
+    const cleaned = String(raw || '').replace(/[^0-9]+/g, ' ').trim();
+    const { digits, sizes } = styleGroups(raw);
+    if (!digits || digits.length > 10) return cleaned;
+    const parts = [];
+    let pos = 0;
+    for (const n of sizes) {
+        if (pos >= digits.length) break;
+        parts.push(digits.slice(pos, pos + n));
+        pos += n;
+    }
+    return parts.length === 3
+        ? parts[0] + ' ' + parts[1] + '  ' + parts[2]
+        : parts.join(' ');
+}
+
+// true, wenn die Nummer nicht mehr Ziffern hat als das Format hergibt (kürzer ist ok)
 function isStyleFormatValid(raw) {
-    const digits = String(raw || '').replace(/[^0-9]/g, '');
-    if (!digits) return true;
-    return digits.startsWith('0') ? digits.length === 11 : digits.length === 10;
+    return styleGroups(raw).digits.length <= 10;
 }
 
 // Hinweis im Prüf-Dialog (nur im Scan-Modus, da nur dort formatiert wird)
