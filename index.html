@@ -188,10 +188,16 @@
                 <p>Diese Kombination aus Style und Color befindet sich bereits in deiner Liste.</p>
             </div>
 
+            <!-- Format-Warnung (nur Scan) -->
+            <div id="style-format-warning" class="hidden bg-amber-500/15 border border-amber-500/40 text-amber-200 rounded-xl p-3 text-xs">
+                <span class="font-bold text-amber-300">Style hat nicht die erwartete Ziffernanzahl.</span>
+                Erwartet: 10 Ziffern (bzw. 0 + 10 Ziffern). Die Nummer wird unverändert gespeichert – bitte prüfen.
+            </div>
+
             <div class="space-y-3">
                 <div>
                     <label for="input-style" class="block text-xs font-semibold text-slate-400 mb-1">Style (mit Leerzeichen)</label>
-                    <input type="text" id="input-style" oninput="onStyleInput()" placeholder="z. B. 055 0803  2100" class="w-full bg-slate-950 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-3.5 py-3 text-base font-mono text-white outline-none">
+                    <input type="text" id="input-style" oninput="onStyleInput()" placeholder="z. B. 282 064  1004" class="w-full bg-slate-950 border border-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 rounded-xl px-3.5 py-3 text-base font-mono text-white outline-none">
                 </div>
                 <div>
                     <label for="input-color" class="block text-xs font-semibold text-slate-400 mb-1">Color</label>
