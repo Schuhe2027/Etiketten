@@ -200,7 +200,7 @@ function renderItemsList() {
     listEl.innerHTML = scannedItems.map((item, idx) => {
         const isDupInList = scannedItems.some((other, oIdx) =>
             oIdx !== idx &&
-            normalizeCompare(other.style) === normalizeCompare(item.style) &&
+            normalizeStyleCompare(other.style) === normalizeStyleCompare(item.style) &&
             normalizeCompare(other.color) === normalizeCompare(item.color)
         );
 
@@ -209,7 +209,7 @@ function renderItemsList() {
                 <div class="min-w-0 flex-1" onclick="openReviewModal('${escapeAttr(item.style)}', '${escapeAttr(item.color)}', ${idx}, false)">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-mono text-slate-500">#${count - idx}</span>
-                        <span class="font-mono font-bold text-sm text-white truncate">${escapeHtml(item.style || '—')}</span>
+                        <span class="font-mono font-bold text-sm text-white truncate" style="white-space:pre;">${escapeHtml(item.style || '—')}</span>
                         ${isDupInList ? '<span class="text-[10px] font-bold bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">Duplikat</span>' : ''}
                     </div>
                     <div class="text-xs text-slate-300 truncate mt-0.5 pl-6">
