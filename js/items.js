@@ -20,6 +20,7 @@ function openReviewModal(styleVal, colorVal, editIdx = null, isManual = false) {
     styleInput.value = styleVal || '';
     colorInput.value = colorVal || '';
 
+    updateStyleFormatWarning();
     checkDuplicateLive();
 
     modal.classList.remove('hidden');
@@ -50,19 +51,47 @@ function onStyleInput() {
             try { el.setSelectionRange(pos, pos); } catch (_) {}
         }
     }
+    updateStyleFormatWarning();
     checkDuplicateLive();
 }
 
-// Ziffern + Leerzeichen, vor den letzten 4 Ziffern immer 2 Leerzeichen
+// Style-Format (nur Scan):
+//  - beginnt mit 0 (11 Ziffern): 0 entfällt -> "xx xxxx  xxxx"
+//  - sonst (10 Ziffern):                      -> "xxx xxx  xxxx"
+// Passt die Ziffernanzahl nicht, bleibt die Nummer unverändert (nur Nicht-Ziffern -> Leerzeichen).
 function formatStyle(raw) {
     const cleaned = String(raw || '').replace(/[^0-9]+/g, ' ').trim();
-    const m = cleaned.match(/^(.*?)\s*(\d{4})$/);
-    if (m && m[1]) return m[1].trim() + '  ' + m[2];
+    const digits = cleaned.replace(/\s+/g, '');
+    if (digits.startsWith('0')) {
+        const d = digits.slice(1);
+        if (d.length === 10) return d.slice(0, 2) + ' ' + d.slice(2, 6) + '  ' + d.slice(6);
+    } else if (digits.length === 10) {
+        return digits.slice(0, 3) + ' ' + digits.slice(3, 6) + '  ' + digits.slice(6);
+    }
     return cleaned;
 }
 
+// true, wenn die Ziffernanzahl zum Format passt (leer gilt als ok)
+function isStyleFormatValid(raw) {
+    const digits = String(raw || '').replace(/[^0-9]/g, '');
+    if (!digits) return true;
+    return digits.startsWith('0') ? digits.length === 11 : digits.length === 10;
+}
+
+// Hinweis im Prüf-Dialog (nur im Scan-Modus, da nur dort formatiert wird)
+function updateStyleFormatWarning() {
+    const el = document.getElementById('style-format-warning');
+    if (!el) return;
+    const value = document.getElementById('input-style').value;
+    if (reviewMode === 'scan' && !isStyleFormatValid(value)) {
+        el.classList.remove('hidden');
+    } else {
+        el.classList.add('hidden');
+    }
+}
+
 function checkDuplicateLive() {
-    const styleNorm = normalizeCompare(document.getElementById('input-style').value);
+    const styleNorm = normalizeStyleCompare(document.getElementById('input-style').value);
     const colorNorm = normalizeCompare(document.getElementById('input-color').value);
     const warningEl = document.getElementById('duplicate-warning');
 
@@ -73,7 +102,7 @@ function checkDuplicateLive() {
 
     const isDup = scannedItems.some((item, idx) => {
         if (editingIndex !== null && idx === editingIndex) return false;
-        return normalizeCompare(item.style) === styleNorm && normalizeCompare(item.color) === colorNorm;
+        return normalizeStyleCompare(item.style) === styleNorm && normalizeCompare(item.color) === colorNorm;
     });
 
     if (isDup) {

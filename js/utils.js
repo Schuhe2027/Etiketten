@@ -5,6 +5,19 @@ function normalizeCompare(str) {
     return (str || '').replace(/[-\/]/g, ' ').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+// Style-Vergleich: reine Zifferncodes werden über die Ziffern verglichen
+// (Leerzeichen/Bindestriche egal; bei 11 Ziffern mit führender 0 entfällt die 0).
+// Alles andere (z. B. mit Buchstaben) wird wie normalizeCompare behandelt.
+function normalizeStyleCompare(str) {
+    const s = String(str || '');
+    if (/^[\d\s\-\/]*$/.test(s)) {
+        let d = s.replace(/\D/g, '');
+        if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+        return d;
+    }
+    return normalizeCompare(s);
+}
+
 function escapeHtml(str) {
     return String(str)
         .replace(/&/g, '&amp;')
