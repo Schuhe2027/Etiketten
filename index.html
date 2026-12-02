@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Etiketten-Scanner (Style &amp; Color)</title>
+    <!-- Verbindung zur Gemini-API schon beim Laden aufbauen (spart Zeit beim ersten Scan) -->
+    <link rel="preconnect" href="https://generativelanguage.googleapis.com" crossorigin>
+    <link rel="dns-prefetch" href="https://generativelanguage.googleapis.com">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -88,7 +91,7 @@
 
                 <!-- Zielrahmen-Overlay über dem Livebild -->
                 <div id="scan-overlay" class="pointer-events-none absolute inset-0 hidden flex-col items-center justify-center p-5">
-                    <div class="w-full h-[78%] border-2 border-dashed rounded-2xl scan-frame-active flex flex-col justify-between p-2.5 bg-slate-950/10">
+                    <div id="scan-frame" class="w-full h-[78%] border-2 border-dashed rounded-2xl scan-frame-active flex flex-col justify-between p-2.5 bg-slate-950/10">
                         <span class="self-center bg-slate-950/80 text-[11px] font-medium text-blue-200 px-3 py-1 rounded-full backdrop-blur-sm">
                             Etikett im Rahmen ausrichten
                         </span>
@@ -269,13 +272,13 @@
 
     <script src="js/config.js?v=2"></script>
     <script src="js/utils.js?v=3"></script>
-    <script src="js/settings.js?v=2"></script>
-    <script src="js/camera.js?v=2"></script>
-    <script src="js/gemini.js?v=3"></script>
+    <script src="js/settings.js?v=3"></script>
+    <script src="js/camera.js?v=3"></script>
+    <script src="js/gemini.js?v=4"></script>
     <script src="js/items.js?v=4"></script>
     <script src="js/startpos.js?v=2"></script>
     <script src="js/odt.js?v=2"></script>
     <script src="js/export.js?v=5"></script>
-    <script src="js/main.js?v=2"></script>
+    <script src="js/main.js?v=3"></script>
 </body>
 </html>
