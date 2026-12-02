@@ -15,6 +15,8 @@ const STORAGE_KEY_TIMING = 'etiketten_scanner_timing_v1';
 const TIMING_LOG_MAX = 10;
 let scanTimingLog = [];                 // letzte Messungen, bleibt auch nach Neuladen erhalten
 let geminiRetryCount = 0;
+let scanTimingStart = 0;                // Startzeit des Scans (wird bei Aufnahme gesetzt)
+const GEMINI_TIMEOUT_MS = 30000;        // Abbruch, wenn Gemini nicht antwortet
 
 function fmtMs(ms) {
     return ms >= 1000 ? (ms / 1000).toFixed(2) + ' s' : Math.round(ms) + ' ms';
@@ -230,6 +232,7 @@ async function analyzeLabelImage(base64Input) {
 
     const url = geminiUrl();
     const tStart = scanTimingStart || performance.now();
+    scanTimingStart = 0;
     geminiRetryCount = 0;
 
     try {
@@ -306,11 +309,26 @@ async function fetchWithRetry(url, payload, maxRetries = 2) {
     let attempt = 0;
     while (true) {
         try {
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), GEMINI_TIMEOUT_MS);
+            let response;
+            try {
+                response = await fetch(url, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                    signal: controller.signal
+                });
+            } catch (fe) {
+                if (fe && fe.name === 'AbortError') {
+                    const et = new Error('Zeitüberschreitung: Gemini hat nicht innerhalb von ' + (GEMINI_TIMEOUT_MS / 1000) + ' s geantwortet.');
+                    et.status = 408;
+                    throw et;
+                }
+                throw fe;
+            } finally {
+                clearTimeout(timer);
+            }
 
             if (response.status === 429) {
                 if (attempt < maxRetries) {

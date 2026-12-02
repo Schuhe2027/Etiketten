@@ -159,6 +159,8 @@ function captureLiveFrame() {
         return;
     }
 
+    scanTimingStart = performance.now();
+
     // Nur den Bereich im Zielrahmen senden: weniger Daten bei höherer Auflösung auf dem Etikett.
     const crop = getFrameCropRect(video);
     // Das Bild wird sofort (synchron) auf das Canvas gezeichnet, die Kodierung läuft danach asynchron.
@@ -177,6 +179,7 @@ function handleFileSelect(event) {
     reader.onload = function (e) {
         const img = new Image();
         img.onload = function () {
+            scanTimingStart = performance.now();
             analyzeLabelImage(drawImageToCompactBase64(img, img.naturalWidth, img.naturalHeight));
         };
         img.onerror = function () {
