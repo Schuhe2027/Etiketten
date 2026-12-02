@@ -26,6 +26,7 @@ function saveApiKey() {
 
 function openSettingsModal() {
     document.getElementById('api-key-input').value = getApiKey();
+    if (typeof renderTimingLog === 'function') renderTimingLog();
     const modal = document.getElementById('settings-modal');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
