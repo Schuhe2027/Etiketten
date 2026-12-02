@@ -18,6 +18,7 @@ function saveApiKey() {
         }
         closeSettingsModal();
         showToast('API-Key gespeichert.', 'success');
+        warmUpGemini(true);
     } catch (e) {
         showToast('Konnte API-Key nicht speichern.', 'error');
     }

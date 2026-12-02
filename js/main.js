@@ -14,6 +14,12 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // Versuch, die Kamera direkt beim Laden im Hintergrund zu starten
     startCamera(true);
+
+    // Verbindung zur Gemini-API vorwärmen und währenddessen warm halten
+    warmUpGemini(true);
+    setInterval(() => {
+        if (document.visibilityState === 'visible') warmUpGemini(false);
+    }, 45 * 1000);
 });
 
 // Falls Seite nach Tab-Wechsel oder Kamera-App wieder sichtbar wird, Stream prüfen
@@ -22,5 +28,6 @@ document.addEventListener('visibilitychange', () => {
         if (!cameraStream || !isStreamActive()) {
             startCamera(true);
         }
+        warmUpGemini(true);
     }
 });

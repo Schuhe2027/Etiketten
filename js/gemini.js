@@ -1,7 +1,7 @@
 // Modul: Gemini-Analyse
 // GEMINI API ANALYSE
 // ==========================================
-const GEMINI_PROMPT = 'Lies aus diesem Etikett NUR den Wert rechts neben "Style.:" (inklusive eventueller Leerzeichen) und den Wert rechts neben "Color:". Ignoriere alle anderen Felder. Antworte ausschließlich mit einem JSON-Objekt der Form {"style":"...","color":"..."}.';
+const GEMINI_PROMPT = 'Lies aus diesem Etikett NUR den Wert rechts neben "Style.:" (inklusive eventueller Leerzeichen) und den Wert rechts neben "Color:". Ignoriere alle anderen Felder. Antworte ausschließlich mit einem JSON-Objekt der Form {"s":"<Style>","c":"<Color>"}.';
 
 // Stufen für die Anfrage-Konfiguration. Bei HTTP 400 wird automatisch die nächste,
 // einfachere Stufe versucht. Die zuletzt funktionierende Stufe wird für die Sitzung gemerkt.
@@ -18,10 +18,10 @@ function buildGenerationConfig(level) {
             responseSchema: {
                 type: 'object',
                 properties: {
-                    style: { type: 'string' },
-                    color: { type: 'string' }
+                    s: { type: 'string' },
+                    c: { type: 'string' }
                 },
-                required: ['style', 'color']
+                required: ['s', 'c']
             }
         };
     }
@@ -62,7 +62,40 @@ function parseGeminiJson(rawText) {
     }
 }
 
-async function analyzeLabelImage(base64Data) {
+function geminiUrl(suffix = ':generateContent') {
+    const apiKey = getApiKey();
+    return `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}${suffix}?key=${encodeURIComponent(apiKey)}`;
+}
+
+// Verbindung vorwärmen (DNS, TLS, HTTP/2), damit der erste Scan nicht darauf warten muss.
+//  - leichtgewichtig: GET auf die Modell-Metadaten (keine Tokens, kostenlos)
+//  - mit withPreflight: zusätzlich ein winziger POST, damit der CORS-Preflight im Browser gecacht wird
+let geminiLastWarm = 0;
+let geminiLastPreflightWarm = 0;
+function warmUpGemini(withPreflight = false) {
+    if (!getApiKey()) return;
+    const now = Date.now();
+
+    if (withPreflight && now - geminiLastPreflightWarm > 10 * 60 * 1000) {
+        geminiLastPreflightWarm = now;
+        geminiLastWarm = now;
+        fetch(geminiUrl(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: '.' }] }],
+                generationConfig: { maxOutputTokens: 1 }
+            })
+        }).catch(() => {});
+        return;
+    }
+
+    if (now - geminiLastWarm < 30 * 1000) return;
+    geminiLastWarm = now;
+    fetch(geminiUrl(''), { method: 'GET' }).catch(() => {});
+}
+
+async function analyzeLabelImage(base64Input) {
     const apiKey = getApiKey();
     if (!apiKey) {
         openSettingsModal();
@@ -76,9 +109,12 @@ async function analyzeLabelImage(base64Data) {
     analyzingOverlay.classList.add('flex');
     substatus.textContent = 'Sende an Gemini…';
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const url = geminiUrl();
 
     try {
+        // Bild kann noch in der Kodierung sein (Promise) – Overlay ist dann schon sichtbar
+        const base64Data = await base64Input;
+
         let result = null;
         let lastErr = null;
 
@@ -111,8 +147,9 @@ async function analyzeLabelImage(base64Data) {
 
         const parsed = parseGeminiJson(rawText);
 
-        const extractedStyle = formatStyle(parsed.style || '');
-        const extractedColor = (parsed.color || '').trim();
+        // Kurze Schlüssel (s/c); die langen Namen bleiben als Rückfall erhalten
+        const extractedStyle = formatStyle(parsed.s ?? parsed.style ?? '');
+        const extractedColor = String(parsed.c ?? parsed.color ?? '').trim();
 
         analyzingOverlay.classList.add('hidden');
         analyzingOverlay.classList.remove('flex');

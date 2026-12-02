@@ -55,24 +55,34 @@ function onStyleInput() {
     checkDuplicateLive();
 }
 
-// Style-Format (nur Scan), Gruppen füllen sich der Reihe nach (auch bei kürzeren Nummern):
-//  - beginnt mit 0: 0 entfällt -> "xx xxxx  xxxx"  (z. B. 027 1001 -> 27 1001)
-//  - sonst:                       "xxx xxx  xxxx"  (z. B. 271098  -> 271 098)
-// Vor der letzten Gruppe stehen 2 Leerzeichen. Hat die Nummer mehr Ziffern als das Format
-// hergibt, bleibt sie unverändert (nur Nicht-Ziffern -> Leerzeichen).
+// Style-Format (nur Scan). Die Formatierung ist idempotent: ein zweiter Durchlauf ändert nichts mehr.
+//  - Nummer ohne Leerzeichen: Gruppen füllen sich der Reihe nach
+//      beginnt mit 0: 0 entfällt -> "xx xxxx  xxxx"  (z. B. 027 1001 -> 27 1001)
+//      sonst:                       "xxx xxx  xxxx"  (z. B. 271098  -> 271 098)
+//    Hat die Nummer mehr als 10 Ziffern, bleibt sie unverändert.
+//  - Nummer mit Leerzeichen: Gruppierung wird übernommen (führende 0 entfällt trotzdem),
+//    Nicht-Ziffern -> Leerzeichen.
+// Immer gilt: Steht eine 4-stellige Gruppe am Ende, folgen davor genau 2 Leerzeichen.
 function styleGroups(raw) {
-    let digits = String(raw || '').replace(/[^0-9]/g, '');
-    let sizes = [3, 3, 4];
-    if (digits.startsWith('0')) {
-        digits = digits.slice(1);
-        sizes = [2, 4, 4];
-    }
+    let digits = String(raw || '').replace(/[^0-9]/g, '').replace(/^0+/, '');
+    const sizes = String(raw || '').replace(/[^0-9]/g, '').startsWith('0') ? [2, 4, 4] : [3, 3, 4];
     return { digits, sizes };
 }
 
 function formatStyle(raw) {
     const cleaned = String(raw || '').replace(/[^0-9]+/g, ' ').trim();
-    const { digits, sizes } = styleGroups(raw);
+    if (!cleaned) return '';
+
+    // Mit Leerzeichen: Gruppen übernehmen
+    if (cleaned.includes(' ')) {
+        const tokens = cleaned.split(' ');
+        tokens[0] = tokens[0].replace(/^0+/, '');
+        const groups = tokens.filter(t => t !== '');
+        return ensureStyleSpacing(groups.join(' '));
+    }
+
+    // Ohne Leerzeichen: Gruppen nach Schema bilden
+    const { digits, sizes } = styleGroups(cleaned);
     if (!digits || digits.length > 10) return cleaned;
     const parts = [];
     let pos = 0;
@@ -81,9 +91,7 @@ function formatStyle(raw) {
         parts.push(digits.slice(pos, pos + n));
         pos += n;
     }
-    return parts.length === 3
-        ? parts[0] + ' ' + parts[1] + '  ' + parts[2]
-        : parts.join(' ');
+    return ensureStyleSpacing(parts.join(' '));
 }
 
 // true, wenn die Nummer nicht mehr Ziffern hat als das Format hergibt (kürzer ist ok)
@@ -209,7 +217,7 @@ function renderItemsList() {
                 <div class="min-w-0 flex-1" onclick="openReviewModal('${escapeAttr(item.style)}', '${escapeAttr(item.color)}', ${idx}, false)">
                     <div class="flex items-center gap-2">
                         <span class="text-xs font-mono text-slate-500">#${count - idx}</span>
-                        <span class="font-mono font-bold text-sm text-white truncate" style="white-space:pre;">${escapeHtml(item.style || '—')}</span>
+                        <span class="font-mono font-bold text-sm text-white truncate" style="white-space:pre;">${escapeHtml(ensureStyleSpacing(item.style) || '—')}</span>
                         ${isDupInList ? '<span class="text-[10px] font-bold bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded">Duplikat</span>' : ''}
                     </div>
                     <div class="text-xs text-slate-300 truncate mt-0.5 pl-6">

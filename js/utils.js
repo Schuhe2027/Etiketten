@@ -15,6 +15,13 @@ function keepSpaces(str) {
     return String(str || '').replace(/ /g, '\u00A0');
 }
 
+// Sicherheitsnetz für Anzeige/Export: Vor einer 4-stelligen Endgruppe stehen immer genau 2 Leerzeichen
+function ensureStyleSpacing(str) {
+    const s = String(str || '').trim();
+    const m = s.match(/^(.*\S)\s+(\d{4})$/);
+    return m ? m[1] + '  ' + m[2] : s;
+}
+
 function escapeHtml(str) {
     return String(str)
         .replace(/&/g, '&amp;')

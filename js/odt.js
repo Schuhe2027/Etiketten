@@ -46,7 +46,7 @@
                 let cellsXml = '';
                 for (let c = 0; c < L.cols; c++) {
                     const item = orderedItems[r * L.cols + c];
-                    const styleTxt = item ? odtText((item.style || '').trim()) : '';
+                    const styleTxt = item ? odtText(ensureStyleSpacing(item.style)) : '';
                     const colorTxt = item ? escapeXml((item.color || '').trim()) : '';
                     cellsXml += '<table:table-cell table:style-name="LabelCell" office:value-type="string">'
                         + (item ? '<text:p text:style-name="LblHdr">INGO KLÜPPELBERG</text:p>' : '<text:p text:style-name="LblHdr"/>')

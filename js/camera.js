@@ -113,6 +113,45 @@ async function startCamera(silent = false) {
 // ==========================================
 // BILDERFASSUNG & KOMPRIMIERUNG
 // ==========================================
+
+// Ermittelt den Bereich des Videobilds, der im Zielrahmen sichtbar ist.
+// Berücksichtigt object-cover (das Video wird im Container beschnitten/skaliert).
+// Gibt null zurück, wenn der Bereich nicht sicher bestimmt werden kann -> dann ganzes Bild.
+function getFrameCropRect(video) {
+    const frame = document.getElementById('scan-frame');
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (!frame || !vw || !vh) return null;
+
+    const vr = video.getBoundingClientRect();
+    const fr = frame.getBoundingClientRect();
+    if (!vr.width || !vr.height || !fr.width || !fr.height) return null;
+
+    const scale = Math.max(vr.width / vw, vr.height / vh);
+    const offX = (vw * scale - vr.width) / 2;
+    const offY = (vh * scale - vr.height) / 2;
+
+    let sx = (fr.left - vr.left + offX) / scale;
+    let sy = (fr.top - vr.top + offY) / scale;
+    let sw = fr.width / scale;
+    let sh = fr.height / scale;
+
+    // Auf das Videobild begrenzen
+    const x0 = Math.max(0, sx);
+    const y0 = Math.max(0, sy);
+    const x1 = Math.min(vw, sx + sw);
+    const y1 = Math.min(vh, sy + sh);
+    const clampedW = x1 - x0;
+    const clampedH = y1 - y0;
+
+    // Plausibilitätsprüfung: Der Rahmen muss (fast) komplett im Videobild liegen,
+    // sonst stimmt die Berechnung nicht -> ganzes Bild senden.
+    if (clampedW < 50 || clampedH < 50 || clampedW < sw * 0.9 || clampedH < sh * 0.9) return null;
+    sx = x0; sy = y0; sw = clampedW; sh = clampedH;
+
+    return { sx: Math.round(sx), sy: Math.round(sy), sw: Math.round(sw), sh: Math.round(sh) };
+}
+
 function captureLiveFrame() {
     const video = document.getElementById('camera-video');
     if (!isStreamActive() || !video.videoWidth || !video.videoHeight) {
@@ -120,8 +159,13 @@ function captureLiveFrame() {
         return;
     }
 
-    const base64Jpeg = drawImageToCompactBase64(video, video.videoWidth, video.videoHeight);
-    analyzeLabelImage(base64Jpeg);
+    // Nur den Bereich im Zielrahmen senden: weniger Daten bei höherer Auflösung auf dem Etikett.
+    const crop = getFrameCropRect(video);
+    // Das Bild wird sofort (synchron) auf das Canvas gezeichnet, die Kodierung läuft danach asynchron.
+    const base64Promise = drawImageToCompactBase64(
+        video, video.videoWidth, video.videoHeight, crop, 768
+    );
+    analyzeLabelImage(base64Promise);
 }
 
 function handleFileSelect(event) {
@@ -133,8 +177,7 @@ function handleFileSelect(event) {
     reader.onload = function (e) {
         const img = new Image();
         img.onload = function () {
-            const base64Jpeg = drawImageToCompactBase64(img, img.naturalWidth, img.naturalHeight);
-            analyzeLabelImage(base64Jpeg);
+            analyzeLabelImage(drawImageToCompactBase64(img, img.naturalWidth, img.naturalHeight));
         };
         img.onerror = function () {
             showToast('Bild konnte nicht geladen werden.', 'error');
@@ -144,22 +187,27 @@ function handleFileSelect(event) {
     reader.readAsDataURL(file);
 }
 
-function drawImageToCompactBase64(source, srcWidth, srcHeight) {
+// Zeichnet die Quelle (optional nur einen Ausschnitt) synchron aufs Canvas und
+// liefert ein Promise mit dem Base64-JPEG (ohne Data-URL-Präfix).
+function drawImageToCompactBase64(source, srcWidth, srcHeight, crop = null, maxDim = 640) {
     const canvas = document.getElementById('process-canvas');
     const ctx = canvas.getContext('2d');
 
-    // Kompakte Größe (max. 640px) für schnellen Upload bei guter Lesbarkeit
-    const maxDim = 640;
-    let targetW = srcWidth;
-    let targetH = srcHeight;
+    const sx = crop ? crop.sx : 0;
+    const sy = crop ? crop.sy : 0;
+    const sw = crop ? crop.sw : srcWidth;
+    const sh = crop ? crop.sh : srcHeight;
 
-    if (srcWidth > maxDim || srcHeight > maxDim) {
-        if (srcWidth >= srcHeight) {
+    // Kompakte Größe für schnellen Upload bei guter Lesbarkeit (nie hochskalieren)
+    let targetW = sw;
+    let targetH = sh;
+    if (sw > maxDim || sh > maxDim) {
+        if (sw >= sh) {
             targetW = maxDim;
-            targetH = Math.round((srcHeight / srcWidth) * maxDim);
+            targetH = Math.round((sh / sw) * maxDim);
         } else {
             targetH = maxDim;
-            targetW = Math.round((srcWidth / srcHeight) * maxDim);
+            targetW = Math.round((sw / sh) * maxDim);
         }
     }
 
@@ -168,9 +216,30 @@ function drawImageToCompactBase64(source, srcWidth, srcHeight) {
 
     // Graustufen & leichter Kontrast helfen bei glänzender Plastikfolie
     ctx.filter = 'grayscale(100%) contrast(125%)';
-    ctx.drawImage(source, 0, 0, targetW, targetH);
+    ctx.drawImage(source, sx, sy, sw, sh, 0, 0, targetW, targetH);
     ctx.filter = 'none';
 
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
-    return dataUrl.split(',')[1];
+    return canvasToBase64Jpeg(canvas, 0.75);
+}
+
+// Asynchrone Kodierung (toBlob blockiert die Oberfläche nicht); Fallback auf toDataURL.
+// toBlob erstellt den Schnappschuss des Canvas sofort beim Aufruf.
+function canvasToBase64Jpeg(canvas, quality) {
+    return new Promise((resolve, reject) => {
+        const fallback = () => {
+            try {
+                resolve(canvas.toDataURL('image/jpeg', quality).split(',')[1]);
+            } catch (err) {
+                reject(err);
+            }
+        };
+        if (!canvas.toBlob) { fallback(); return; }
+        canvas.toBlob(blob => {
+            if (!blob) { fallback(); return; }
+            const reader = new FileReader();
+            reader.onload = () => resolve(String(reader.result).split(',')[1]);
+            reader.onerror = () => reject(new Error('Bild konnte nicht kodiert werden.'));
+            reader.readAsDataURL(blob);
+        }, 'image/jpeg', quality);
+    });
 }

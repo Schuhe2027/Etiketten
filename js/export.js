@@ -103,7 +103,7 @@ function buildLabelCellHtml(item, index) {
     const top = (Math.floor(index / L.cols) * L.rowH).toFixed(2);
     return `<div class="lbl-cell" style="left:${left}pt;top:${top}pt">`
         + '<p class="lbl-hdr">INGO KLÜPPELBERG</p>'
-        + `<p class="lbl-sty">${keepSpaces(escapeHtml((item.style || '').trim()))}</p>`
+        + `<p class="lbl-sty">${keepSpaces(escapeHtml(ensureStyleSpacing(item.style)))}</p>`
         + `<p class="lbl-col">${escapeHtml((item.color || '').trim())}</p>`
         + '</div>';
 }
@@ -211,7 +211,7 @@ function buildPdfBlob(orderedItems) {
             const x0 = L.marginLeft + (i % L.cols) * L.colW;
             const y0 = L.marginTop + Math.floor(i / L.cols) * L.rowH;
             content += text('F1', L.sizeHdr, gHdr, x0 + L.indentHdr, y0 + baseHdr, 'INGO KL\xDCPPELBERG');
-            content += text('F2', L.sizeSty, gTxt, x0 + L.indentSty, y0 + baseSty, (item.style || '').trim());
+            content += text('F2', L.sizeSty, gTxt, x0 + L.indentSty, y0 + baseSty, ensureStyleSpacing(item.style));
             content += text('F1', L.sizeCol, gTxt, x0 + L.indentCol, y0 + baseCol, (item.color || '').trim());
         }
         const pageNo = 5 + p * 2;
