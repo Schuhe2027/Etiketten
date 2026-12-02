@@ -235,7 +235,7 @@
 
     <!-- Einstellungs-Modal für API-Key -->
     <div id="settings-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm hidden items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-3xl p-5 space-y-4 shadow-2xl">
+        <div class="bg-slate-900 border border-slate-800 w-full max-w-md rounded-3xl p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div class="flex items-center justify-between">
                 <h3 class="text-base font-bold text-white">API-Einstellungen</h3>
                 <button onclick="closeSettingsModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
@@ -251,6 +251,17 @@
                 <p class="text-[11px] text-slate-400 leading-relaxed">
                     Wird nur lokal in deinem Browser (<span class="font-mono">localStorage</span>) gespeichert. Modell: <span class="font-mono text-slate-300">gemini-3.5-flash-lite</span>.
                 </p>
+            </div>
+
+            <div class="space-y-2 border-t border-slate-800 pt-3">
+                <div class="flex items-center justify-between gap-2">
+                    <label for="timing-log" class="text-xs font-semibold text-slate-300">Zeitprotokoll (letzte 10 Scans)</label>
+                    <div class="flex gap-1.5">
+                        <button onclick="copyTimingLog()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-1.5 px-3 rounded-lg text-xs">Kopieren</button>
+                        <button onclick="clearTimingLog()" class="bg-slate-800 hover:bg-slate-700 text-slate-400 font-semibold py-1.5 px-3 rounded-lg text-xs">Leeren</button>
+                    </div>
+                </div>
+                <textarea id="timing-log" readonly rows="7" wrap="off" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-[10px] leading-snug font-mono text-slate-300 outline-none resize-none overflow-x-auto select-text" style="-webkit-user-select:text;user-select:text"></textarea>
             </div>
 
             <div class="flex gap-2.5 pt-1">
@@ -272,9 +283,9 @@
 
     <script src="js/config.js?v=2"></script>
     <script src="js/utils.js?v=3"></script>
-    <script src="js/settings.js?v=3"></script>
-    <script src="js/camera.js?v=3"></script>
-    <script src="js/gemini.js?v=4"></script>
+    <script src="js/settings.js?v=4"></script>
+    <script src="js/camera.js?v=4"></script>
+    <script src="js/gemini.js?v=6"></script>
     <script src="js/items.js?v=4"></script>
     <script src="js/startpos.js?v=2"></script>
     <script src="js/odt.js?v=2"></script>
