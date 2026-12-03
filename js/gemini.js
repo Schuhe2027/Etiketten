@@ -132,7 +132,6 @@ function buildGenerationConfig(level) {
     if (level === 0) {
         // Minimale Denktiefe für schnelle Etiketten-Extraktion bei Gemini 3.x
         return {
-            mediaResolution: 'MEDIA_RESOLUTION_LOW',
             thinkingConfig: {
                 thinkingLevel: 'minimal'
             },
