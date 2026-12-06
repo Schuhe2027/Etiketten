@@ -105,6 +105,7 @@ function buildLabelCellHtml(item, index) {
         + '<p class="lbl-hdr">INGO KLÜPPELBERG</p>'
         + `<p class="lbl-sty">${keepSpaces(escapeHtml(ensureStyleSpacing(item.style)))}</p>`
         + `<p class="lbl-col">${escapeHtml((item.color || '').trim())}</p>`
+        + (getItemPrice(item) ? `<p class="lbl-vk"><span class="lbl-vk-s">empf. </span>VK: ${escapeHtml(getItemPrice(item))} €</p>` : '')
         + '</div>';
 }
 
@@ -143,6 +144,8 @@ function buildPrintCss() {
     ${S} .lbl-cell p { margin: 0; padding: 0; white-space: pre-wrap; }
     ${S} .lbl-hdr { margin-left: ${L.indentHdr}pt; font-size: ${L.sizeHdr}pt; line-height: ${L.lhHdr}pt; color: ${L.colorHdr}; font-weight: normal; }
     ${S} .lbl-sty { margin-left: ${L.indentSty}pt; font-size: ${L.sizeSty}pt; line-height: ${L.lhSty}pt; color: ${L.colorTxt}; font-weight: bold; }
+    ${S} .lbl-cell p.lbl-vk { margin-left: ${L.indentCol}pt; margin-top: ${(2 * L.lhCol).toFixed(2)}pt; font-size: ${L.sizeCol}pt; line-height: ${L.lhCol}pt; color: ${L.colorTxt}; font-weight: normal; }
+    ${S} .lbl-vk-s { font-size: 6pt; }
     ${S} .lbl-col { margin-left: ${L.indentCol}pt; font-size: ${L.sizeCol}pt; line-height: ${L.lhCol}pt; color: ${L.colorTxt}; font-weight: normal; }
 }`;
 }
@@ -179,7 +182,7 @@ function isStandaloneApp() {
 function pdfEsc(str) {
     return String(str || '')
         .replace(/[\\()]/g, '\\$&')
-        .replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
+        .replace(/[^\x20-\x7E\x80\xA0-\xFF]/g, '?'); // \x80 = Euro in WinAnsi
 }
 
 function buildPdfBlob(orderedItems) {
@@ -190,6 +193,7 @@ function buildPdfBlob(orderedItems) {
     const gHdr = grey(L.colorHdr), gTxt = grey(L.colorTxt);
     // Grundlinien von der Zellenoberkante (wie im ODT-Layout)
     const baseHdr = 11.52, baseSty = 25.44, baseCol = 36.24;
+    const baseVk = baseCol + 2 * L.lhCol + L.lhCol; // zwei Leerzeilen darunter
 
     const text = (font, size, g, x, yTop, str) => str
         ? `BT /${font} ${size} Tf ${g} g ${x.toFixed(2)} ${(L.pageH - yTop).toFixed(2)} Td (${pdfEsc(str)}) Tj ET\n`
@@ -213,6 +217,10 @@ function buildPdfBlob(orderedItems) {
             content += text('F1', L.sizeHdr, gHdr, x0 + L.indentHdr, y0 + baseHdr, 'INGO KL\xDCPPELBERG');
             content += text('F2', L.sizeSty, gTxt, x0 + L.indentSty, y0 + baseSty, ensureStyleSpacing(item.style));
             content += text('F1', L.sizeCol, gTxt, x0 + L.indentCol, y0 + baseCol, (item.color || '').trim());
+            const vk = getItemPrice(item);
+            if (vk) {
+                content += `BT /F1 6 Tf ${gTxt} g ${(x0 + L.indentCol).toFixed(2)} ${(L.pageH - (y0 + baseVk)).toFixed(2)} Td (empf. ) Tj /F1 ${L.sizeCol} Tf (VK: ${pdfEsc(vk)} \x80) Tj ET\n`;
+            }
         }
         const pageNo = 5 + p * 2;
         objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${L.pageW} ${L.pageH}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageNo + 1} 0 R >>`);

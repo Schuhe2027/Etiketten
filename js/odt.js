@@ -48,10 +48,13 @@
                     const item = orderedItems[r * L.cols + c];
                     const styleTxt = item ? odtText(ensureStyleSpacing(item.style)) : '';
                     const colorTxt = item ? escapeXml((item.color || '').trim()) : '';
+                    const vkTxt = item ? getItemPrice(item) : null;
                     cellsXml += '<table:table-cell table:style-name="LabelCell" office:value-type="string">'
                         + (item ? '<text:p text:style-name="LblHdr">INGO KLÜPPELBERG</text:p>' : '<text:p text:style-name="LblHdr"/>')
                         + (styleTxt ? `<text:p text:style-name="LblSty">${styleTxt}</text:p>` : '<text:p text:style-name="LblSty"/>')
                         + (colorTxt ? `<text:p text:style-name="LblCol">${colorTxt}</text:p>` : '<text:p text:style-name="LblCol"/>')
+                        + (vkTxt ? '<text:p text:style-name="LblGap"/><text:p text:style-name="LblGap"/>'
+                            + `<text:p text:style-name="LblVk"><text:span text:style-name="LblVkSmall">empf. </text:span>VK: ${escapeXml(vkTxt)} €</text:p>` : '')
                         + '</table:table-cell>';
                 }
                 rowsXml += `<table:table-row table:style-name="LabelRow">${cellsXml}</table:table-row>`;
@@ -87,7 +90,10 @@
         </style:style>
         <style:style style:name="LabelCell" style:family="table-cell">
             <style:table-cell-properties fo:padding="0pt" fo:border="none" style:vertical-align="top" style:writing-mode="lr-tb"/>
-        </style:style>${para('LblHdr', L.indentHdr, L.lhHdr, L.sizeHdr, false, L.colorHdr)}${para('LblSty', L.indentSty, L.lhSty, L.sizeSty, true, L.colorTxt)}${para('LblCol', L.indentCol, L.lhCol, L.sizeCol, false, L.colorTxt)}
+        </style:style>${para('LblHdr', L.indentHdr, L.lhHdr, L.sizeHdr, false, L.colorHdr)}${para('LblSty', L.indentSty, L.lhSty, L.sizeSty, true, L.colorTxt)}${para('LblCol', L.indentCol, L.lhCol, L.sizeCol, false, L.colorTxt)}${para('LblGap', L.indentCol, L.lhCol, L.sizeCol, false, L.colorTxt)}${para('LblVk', L.indentCol, L.lhCol, L.sizeCol, false, L.colorTxt)}
+        <style:style style:name="LblVkSmall" style:family="text">
+            <style:text-properties fo:font-size="6pt"/>
+        </style:style>
         <style:style style:name="EndPara" style:family="paragraph" style:parent-style-name="Standard">
             <style:paragraph-properties fo:margin-top="0pt" fo:margin-bottom="0pt" fo:line-height="1pt"/>
             <style:text-properties fo:font-size="1pt"/>

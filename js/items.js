@@ -112,6 +112,7 @@ function updateStyleFormatWarning() {
 }
 
 function checkDuplicateLive() {
+    if (typeof updatePriceHint === 'function') updatePriceHint();
     const styleNorm = normalizeStyleCompare(document.getElementById('input-style').value);
     const colorNorm = normalizeCompare(document.getElementById('input-color').value);
     const warningEl = document.getElementById('duplicate-warning');
@@ -223,6 +224,7 @@ function renderItemsList() {
                     <div class="text-xs text-slate-300 truncate mt-0.5 pl-6">
                         Color: <span class="font-semibold text-blue-300">${escapeHtml(item.color || '—')}</span>
                     </div>
+                    ${priceBadgeHtml(item)}
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                     <button onclick="openReviewModal('${escapeAttr(item.style)}', '${escapeAttr(item.color)}', ${idx}, false)" aria-label="Bearbeiten" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
